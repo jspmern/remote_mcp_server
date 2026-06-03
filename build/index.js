@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import express from "express";
 import z from "zod";
+import { authMiddleware } from "./middlware/auth.js";
 const fakeData = [
     {
         "id": 1,
@@ -142,7 +143,7 @@ Sick Leave: 8
     }));
     return server;
 }
-app.post("/mcp", async (req, res) => {
+app.post("/mcp", authMiddleware, async (req, res) => {
     /** this is for http protocall */
     const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
