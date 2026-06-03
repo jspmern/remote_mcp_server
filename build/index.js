@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import express from "express";
 import z from "zod";
 const fakeData = [
     {
@@ -137,3 +138,10 @@ Sick Leave: 8
         }
     ]
 }));
+const app = express();
+app.get("/", (_, res) => {
+    res.send("Hello TypeScript");
+});
+app.listen(3000, () => {
+    console.log("Server running on port 3000");
+});
