@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import express from "express";
 import z from "zod";
  
@@ -86,32 +87,42 @@ import z from "zod";
 ];
  
 
-// Create server instance
-const server = new McpServer({
-  name: "remote-mcp-server",
-  version: "1.0.0",
+const app = express();
+app.use(express.json());
+
+ 
+
+app.get("/", (_, res) => {
+  res.send("Hello TypeScript");
 });
 
-/** This one basic tools */
-server.registerTool("get_my_student_information", {
-    description: "Get information about the current student",
-    inputSchema: {
-        limit: z
-            .string()
-            .describe("Number of student records to return"),
+
+function createServer() {
+    // Create server instance
+  const server = new McpServer({
+    name: "remote-mcp-server",
+    version: "1.0.0",
+  });
+
+  server.registerTool(
+    "get_my_student_information",
+    {
+      description: "Get student information",
+      inputSchema: {
+        limit: z.string(),
+      },
     },
-}, async ({ limit }) => {
-    return {
-        content: [
-            {
-                type: "text",
-                text: JSON.stringify(fakeData.slice(0, parseInt(limit) || 5)),
-            },
-        ],
-    };
-});
-
-
+    async ({ limit }) => ({
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify(
+            fakeData.slice(0, parseInt(limit) || 5)
+          ),
+        },
+      ],
+    })
+  );
 /**This one prompt template */
 server.registerPrompt("greeting_template", {
     description: "A template prompt for greeting",
@@ -145,15 +156,30 @@ Sick Leave: 8
         }
     ]
 }));
+  return server;
+}
 
+app.post(
+  "/mcp",
+  async (req, res) => {
+   /** this is for http protocall */
+    const transport =
+    new StreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+    });
 
+  const server = createServer();
 
+  await server.connect(transport);
 
-const app = express();
+  await transport.handleRequest(
+    req,
+    res,
+    req.body
+  );
+  }
+);
 
-app.get("/", (_, res) => {
-  res.send("Hello TypeScript");
-});
 
 app.listen(3000, () => {
   console.log("Server running on port 3000");

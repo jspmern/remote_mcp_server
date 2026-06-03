@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import express from "express";
 import z from "zod";
 const fakeData = [
@@ -83,64 +84,72 @@ const fakeData = [
         "role": "Student"
     }
 ];
-// Create server instance
-const server = new McpServer({
-    name: "remote-mcp-server",
-    version: "1.0.0",
+const app = express();
+app.use(express.json());
+app.get("/", (_, res) => {
+    res.send("Hello TypeScript");
 });
-/** This one basic tools */
-server.registerTool("get_my_student_information", {
-    description: "Get information about the current student",
-    inputSchema: {
-        limit: z
-            .string()
-            .describe("Number of student records to return"),
-    },
-}, async ({ limit }) => {
-    return {
+function createServer() {
+    // Create server instance
+    const server = new McpServer({
+        name: "remote-mcp-server",
+        version: "1.0.0",
+    });
+    server.registerTool("get_my_student_information", {
+        description: "Get student information",
+        inputSchema: {
+            limit: z.string(),
+        },
+    }, async ({ limit }) => ({
         content: [
             {
                 type: "text",
                 text: JSON.stringify(fakeData.slice(0, parseInt(limit) || 5)),
             },
         ],
-    };
-});
-/**This one prompt template */
-server.registerPrompt("greeting_template", {
-    description: "A template prompt for greeting",
-    argsSchema: {
-        name: z.string()
-    }
-}, async ({ name }) => ({
-    messages: [
-        {
-            role: "assistant",
-            content: {
-                type: "text",
-                text: `Hello, ${name}! Welcome to the MCP Local Server.`
-            }
+    }));
+    /**This one prompt template */
+    server.registerPrompt("greeting_template", {
+        description: "A template prompt for greeting",
+        argsSchema: {
+            name: z.string()
         }
-    ]
-}));
-/** this one is resource  */
-server.registerResource("company-policy", "company://policy", {}, async () => ({
-    contents: [
-        {
-            uri: "company://policy",
-            text: `
+    }, async ({ name }) => ({
+        messages: [
+            {
+                role: "assistant",
+                content: {
+                    type: "text",
+                    text: `Hello, ${name}! Welcome to the MCP Local Server.`
+                }
+            }
+        ]
+    }));
+    /** this one is resource  */
+    server.registerResource("company-policy", "company://policy", {}, async () => ({
+        contents: [
+            {
+                uri: "company://policy",
+                text: `
 Work Hours: 9 AM to 6 PM
 
 Casual Leave: 12
 
 Sick Leave: 8
 `
-        }
-    ]
-}));
-const app = express();
-app.get("/", (_, res) => {
-    res.send("Hello TypeScript");
+            }
+        ]
+    }));
+    return server;
+}
+app.post("/mcp", async (req, res) => {
+    /** this is for http protocall */
+    const transport = new StreamableHTTPServerTransport({
+        sessionIdGenerator: undefined,
+    });
+    const server = createServer();
+    await server.connect(transport);
+    await transport.handleRequest(req, res, req.body);
 });
 app.listen(3000, () => {
     console.log("Server running on port 3000");
