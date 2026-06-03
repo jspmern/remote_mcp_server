@@ -161,7 +161,7 @@ Sick Leave: 8
 }
 
 app.post(
-  "/mcp",  authMiddleware,
+  "/mcp",
   async (req, res) => {
    /** this is for http protocall */
     const transport =
